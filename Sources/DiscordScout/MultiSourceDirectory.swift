@@ -37,7 +37,7 @@ enum ListingHTMLParser {
         let pattern = "(?is)<div[^>]*class=['\\\"][^'\\\"]*\\blisting-card\\b[^'\\\"]*['\\\"][^>]*>(.*?)</div>\\s*</div>"
         return blocks(html, pattern: pattern).compactMap { block in
             guard let match = block.range(of: "(?is)<a[^>]+href=['\\\"](/server/[0-9]+)['\\\"][^>]*>(.*?)</a>", options: .regularExpression), let href = block[match].range(of: "/server/[0-9]+", options: .regularExpression) else { return nil }
-            let id = String(block[href]); let anchor = String(block[match]); let name = text(anchor).trimmingCharacters(in: .whitespacesAndNewlines)
+            let id = String(block[href]); let anchor = String(block[match]); var name = text(anchor).trimmingCharacters(in: .whitespacesAndNewlines)
             if name.isEmpty { name = attr("title", in: anchor) ?? attr("alt", in: anchor) ?? "" }
             guard !name.isEmpty else { return nil }
             let desc = block.range(of: "(?is)<div[^>]*class=['\\\"][^'\\\"]*\\bserver-description\\b[^'\\\"]*['\\\"][^>]*>(.*?)</div>", options: .regularExpression).map { text(String(block[$0])) }
