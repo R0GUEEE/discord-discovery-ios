@@ -95,3 +95,16 @@ struct ListingRecord: Identifiable, Hashable {
         }
     }
 }
+
+
+enum ListingSort: Equatable { case relevance, name }
+enum DiscoveryFiltering {
+    static func apply(_ records: [ListingRecord], source: String, topic: String, sort: ListingSort) -> [ListingRecord] {
+        var result = records.filter { record in
+            (source == "All sources" || record.source == source) &&
+            (topic == "All topics" || record.name.localizedCaseInsensitiveContains(topic) || (record.description ?? "").localizedCaseInsensitiveContains(topic))
+        }
+        if sort == .name { result.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
+        return result
+    }
+}

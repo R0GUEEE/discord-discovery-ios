@@ -36,4 +36,13 @@ final class MultiSourceDirectoryTests: XCTestCase {
         XCTAssertFalse(empty.blurb.isEmpty)
         XCTAssertEqual(long.blurb.count, 240)
     }
+    func testListingFilterAndSortLogic() {
+        let rows = [
+            ListingRecord(id: "1", name: "Zeta Gaming", description: "Cooperative play", source: "DISBOARD", sourceURL: URL(string: "https://disboard.org/server/1")!),
+            ListingRecord(id: "2", name: "Alpha Study", description: "Quiet study room", source: "Discord Me", sourceURL: URL(string: "https://discord.me/alpha")!)
+        ]
+        XCTAssertEqual(DiscoveryFiltering.apply(rows, source: "DISBOARD", topic: "Gaming", sort: .name).map(\.id), ["1"])
+        XCTAssertEqual(DiscoveryFiltering.apply(rows, source: "All sources", topic: "All topics", sort: .name).map(\.name), ["Alpha Study", "Zeta Gaming"])
+        XCTAssertEqual(DiscoveryFiltering.apply(rows, source: "Discord Me", topic: "Gaming", sort: .relevance).count, 0)
+    }
 }
