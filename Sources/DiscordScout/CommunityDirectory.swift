@@ -72,7 +72,7 @@ struct CommunityDirectory {
     func assign(_ community: Community, collection: String) {
         guard favorites.contains(community.id) else { favorites.insert(community.id); UserDefaults.standard.set(Array(favorites), forKey: "favorites") }
         collections[community.id] = collection
-        if !Self.defaultCollections.contains(collection), !customCollections.contains(collection) { customCollections.append(collection); UserDefaults.standard.set(customCollections, forKey: "scout.customCollections") }
+        if !CommunityDirectory.defaultCollections.contains(collection), !customCollections.contains(collection) { customCollections.append(collection); UserDefaults.standard.set(customCollections, forKey: "scout.customCollections") }
         LibraryStore().save(collections)
     }
     func createCollection(_ name: String) {
