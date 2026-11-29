@@ -29,6 +29,7 @@ enum DirectoryError: LocalizedError {
 /// Uses Discord's documented unauthenticated guild discovery endpoint only.
 /// No user token, private API, HTML scraping, or account connection is involved.
 struct CommunityDirectory {
+    static let defaultCollections = ["Gaming", "Technology", "Music", "Art", "Education", "Anime", "Science", "Uncategorized"]
     static let endpoint = URL(string: "https://discord.com/api/v10/discovery/guilds")!
     func search(_ query: String, limit: Int = 30) async throws -> [Community] {
         var components = URLComponents(url: Self.endpoint, resolvingAgainstBaseURL: false)!
@@ -49,6 +50,8 @@ struct CommunityDirectory {
     @Published var isLoading = false
     @Published var error: String?
     @Published var favorites: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
+    @Published var collections: [String: String] = LibraryStore().load()
+    @Published var customCollections: [String] = UserDefaults.standard.stringArray(forKey: "scout.customCollections") ?? []
     private let directory = CommunityDirectory()
     private var request: Task<Void, Never>?
     func load(_ query: String) {
@@ -62,7 +65,20 @@ struct CommunityDirectory {
         }
     }
     func toggle(_ community: Community) {
-        if favorites.contains(community.id) { favorites.remove(community.id) } else { favorites.insert(community.id) }
+        if favorites.contains(community.id) { favorites.remove(community.id); collections.removeValue(forKey: community.id) } else { favorites.insert(community.id); collections[community.id] = community.libraryCategory }
         UserDefaults.standard.set(Array(favorites), forKey: "favorites")
+        LibraryStore().save(collections)
+    }
+    func assign(_ community: Community, collection: String) {
+        guard favorites.contains(community.id) else { favorites.insert(community.id); UserDefaults.standard.set(Array(favorites), forKey: "favorites") }
+        collections[community.id] = collection
+        if !Self.defaultCollections.contains(collection), !customCollections.contains(collection) { customCollections.append(collection); UserDefaults.standard.set(customCollections, forKey: "scout.customCollections") }
+        LibraryStore().save(collections)
+    }
+    func createCollection(_ name: String) {
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, !customCollections.contains(cleaned) else { return }
+        customCollections.append(cleaned)
+        UserDefaults.standard.set(customCollections, forKey: "scout.customCollections")
     }
 }

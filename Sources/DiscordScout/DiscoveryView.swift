@@ -9,15 +9,18 @@ struct DiscoveryView: View {
     @State private var category = "For you"
     @State private var tab = 0
     @State private var selected: Community?
+    @State private var collectionDraft = ""
+    @State private var showingCollectionPrompt = false
     @FocusState private var focused: Bool
     private let categories = ["For you", "Gaming", "Technology", "Music", "Art", "Education", "Anime", "Science"]
-    private var shown: [Community] { (tab == 1 ? model.communities.filter { model.favorites.contains($0.id) } : model.communities) }
+    private var saved: [Community] { model.communities.filter { model.favorites.contains($0.id) } }
+    private var libraryGroups: [String] { Array(Set(saved.map { model.collections[$0.id] ?? $0.libraryCategory })).sorted() }
     var body: some View {
         ZStack {
             Color(red: 0.965, green: 0.96, blue: 0.99).ignoresSafeArea()
             VStack(spacing: 0) {
                 header
-                if tab == 0 { content } else { favoritesContent }
+                if tab == 0 { content } else { libraryContent }
                 tabBar
             }
         }
@@ -26,27 +29,36 @@ struct DiscoveryView: View {
         .onChange(of: search) { value in
             Task { try? await Task.sleep(nanoseconds: 350_000_000); guard value == search else { return }; model.load(value) }
         }
-        .sheet(item: $selected) { community in CommunityDetail(community: community, isFavorite: model.favorites.contains(community.id)) { model.toggle(community) } }
+        .sheet(item: $selected) { community in
+            CommunityDetail(community: community, isFavorite: model.favorites.contains(community.id), collection: model.collections[community.id] ?? community.libraryCategory, onFavorite: { model.toggle(community) }, onCollection: { collectionDraft = $0; model.assign(community, collection: $0) })
+        }
+        .alert("Organize in a collection", isPresented: $showingCollectionPrompt) {
+            TextField("Collection name", text: $collectionDraft)
+            Button("Save") { model.createCollection(collectionDraft); collectionDraft = "" }
+            Button("Cancel", role: .cancel) { collectionDraft = "" }
+        } message: { Text("Collections are private to this device.") }
     }
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("SCOUT").font(.system(size: 12, weight: .heavy, design: .rounded)).tracking(2.4).foregroundStyle(violet)
-                    Text("Find your people.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(ink)
+                    Text(tab == 0 ? "Find your people." : "Your server library.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(ink)
                 }
                 Spacer()
-                Image(systemName: "sparkles").font(.system(size: 20, weight: .semibold)).foregroundStyle(violet).frame(width: 46, height: 46).background(.white, in: Circle())
+                Image(systemName: tab == 0 ? "sparkles" : "books.vertical.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(violet).frame(width: 46, height: 46).background(.white, in: Circle())
             }
-            HStack(spacing: 11) {
-                Image(systemName: "magnifyingglass").foregroundStyle(violet)
-                TextField("Search communities", text: $search).focused($focused).submitLabel(.search).autocorrectionDisabled()
-                if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) } }
-            }.padding(15).background(.white, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(violet.opacity(0.12), lineWidth: 1))
             if tab == 0 {
+                HStack(spacing: 11) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(violet)
+                    TextField("Search public communities", text: $search).focused($focused).submitLabel(.search).autocorrectionDisabled()
+                    if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) } }
+                }.padding(15).background(.white, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(violet.opacity(0.12), lineWidth: 1))
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 9) { ForEach(categories, id: \.self) { item in Button { category = item; if item != "For you" { search = item } else { search = "" } } label: { Text(item).font(.system(size: 13, weight: .semibold)).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(category == item ? .white : ink.opacity(0.7)).background(category == item ? violet : .white, in: Capsule()) } } }
+                    HStack(spacing: 9) { ForEach(categories, id: \.self) { item in Button { category = item; search = item == "For you" ? "" : item } label: { Text(item).font(.system(size: 13, weight: .semibold)).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(category == item ? .white : ink.opacity(0.7)).background(category == item ? violet : .white, in: Capsule()) } } }
                 }
+            } else {
+                Text("Saved servers stay on this device. Membership is not synced or verified.").font(.system(size: 13)).foregroundStyle(.secondary)
             }
         }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 15)
     }
@@ -54,29 +66,44 @@ struct DiscoveryView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 4) { Text(search.isEmpty ? "Explore communities" : "Search results").font(.system(size: 21, weight: .bold, design: .rounded)).foregroundStyle(ink); Text(search.isEmpty ? "A good place to start." : "Public servers matching ‘\(search)’").font(.system(size: 13)).foregroundStyle(.secondary) }
+                    VStack(alignment: .leading, spacing: 4) { Text(search.isEmpty ? "Explore communities" : "Search results").font(.system(size: 21, weight: .bold, design: .rounded)).foregroundStyle(ink); Text(search.isEmpty ? "Browse public Discord servers." : "Public servers matching ‘\(search)’").font(.system(size: 13)).foregroundStyle(.secondary) }
                     Spacer(); if !model.communities.isEmpty { Text("\(model.communities.count) found").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary) }
                 }.padding(.top, 4)
                 if model.isLoading && model.communities.isEmpty { ProgressView("Finding your next community…").frame(maxWidth: .infinity).padding(.vertical, 50) }
                 else if let error = model.error { errorCard(error) }
                 else if model.communities.isEmpty { emptyState("No communities found", detail: "Try a different search or category.", icon: "sparkle.magnifyingglass") }
-                else { LazyVStack(spacing: 12) { ForEach(Array(shown.enumerated()), id: \.element.id) { index, community in CommunityCard(community: community, favorite: model.favorites.contains(community.id), featured: index == 0, onFavorite: { model.toggle(community) }, onTap: { selected = community }) } } }
-                Text("Directory results are provided by Discord. Community availability and invite rules can change.").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 4).padding(.bottom, 16)
+                else { LazyVStack(spacing: 12) { ForEach(Array(model.communities.enumerated()), id: \.element.id) { index, community in CommunityCard(community: community, favorite: model.favorites.contains(community.id), featured: index == 0, onFavorite: { model.toggle(community) }, onTap: { selected = community }) } } }
+                Text("Public directory results are provided by Discord. Availability and invite rules can change.").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 4).padding(.bottom, 16)
             }.padding(.horizontal, 20)
         }
     }
-    private var favoritesContent: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) { Text("Your saved servers").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(ink).padding(.top, 8)
-            let saved = model.communities.filter { model.favorites.contains($0.id) }
-            if saved.isEmpty { emptyState("Your shortlist starts here", detail: "Tap the heart on any community to save it.", icon: "heart") }
-            else { ForEach(saved) { community in CommunityCard(community: community, favorite: true, featured: false, onFavorite: { model.toggle(community) }, onTap: { selected = community }) } }
-        }.padding(.horizontal, 20) }.frame(maxWidth: .infinity, alignment: .topLeading)
+    private var libraryContent: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack { Text("Saved servers").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(ink); Spacer(); Button { collectionDraft = ""; showingCollectionPrompt = true } label: { Label("New collection", systemImage: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(violet) } }
+                if saved.isEmpty {
+                    emptyState("Your library starts here", detail: "Browse public communities and tap the heart to save one. You can organize saved servers into collections.", icon: "books.vertical")
+                } else {
+                    ForEach(libraryGroups, id: \.self) { group in
+                        VStack(alignment: .leading, spacing: 11) {
+                            HStack { Image(systemName: "folder.fill").foregroundStyle(violet); Text(group).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(ink); Spacer(); Text("\(saved.filter { (model.collections[$0.id] ?? $0.libraryCategory) == group }.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary) }
+                            ForEach(saved.filter { (model.collections[$0.id] ?? $0.libraryCategory) == group }) { community in
+                                CommunityCard(community: community, favorite: true, featured: false, onFavorite: { model.toggle(community) }, onTap: { selected = community })
+                            }
+                        }
+                    }
+                }
+                if !model.customCollections.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) { Text("Your collections").font(.system(size: 15, weight: .bold, design: .rounded)); ForEach(model.customCollections, id: \.self) { name in HStack { Image(systemName: "folder").foregroundStyle(violet); Text(name); Spacer() }.font(.system(size: 13)).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 12)) } }
+                }
+            }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
+        }.frame(maxWidth: .infinity, alignment: .topLeading)
     }
     private var tabBar: some View {
         HStack {
-            tabButton("Discover", icon: "safari", index: 0)
+            tabButton("Browse", icon: "safari", index: 0)
             Spacer()
-            tabButton("Saved", icon: "heart", index: 1)
+            tabButton("Library", icon: "books.vertical", index: 1)
             Spacer()
             Button { if let url = URL(string: "https://discord.com/servers") { UIApplication.shared.open(url) } } label: { VStack(spacing: 5) { Image(systemName: "arrow.up.right.square"); Text("Discord") }.font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).frame(width: 72) }
         }.padding(.horizontal, 32).padding(.top, 12).padding(.bottom, 8).background(.white.shadow(.drop(color: .black.opacity(0.04), radius: 8, y: -3)))
@@ -107,7 +134,8 @@ private struct CommunityCard: View {
 private struct CompactLabelStyle: LabelStyle { func makeBody(configuration: Configuration) -> some View { HStack(spacing: 5) { configuration.icon.font(.system(size: 6)).foregroundStyle(.green); configuration.title } } }
 
 private struct CommunityDetail: View {
-    let community: Community; let isFavorite: Bool; let onFavorite: () -> Void
+    let community: Community; let isFavorite: Bool; let collection: String
+    let onFavorite: () -> Void; let onCollection: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
@@ -120,9 +148,10 @@ private struct CommunityDetail: View {
                     HStack(spacing: 12) { stat("Members", value: community.memberCount); stat("Online now", value: community.presenceCount) }
                     VStack(alignment: .leading, spacing: 8) { Text("About this community").font(.system(size: 18, weight: .bold, design: .rounded)); Text(community.blurb).font(.system(size: 15)).foregroundStyle(.secondary).lineSpacing(4) }
                     if let categories = community.categories, !categories.isEmpty { VStack(alignment: .leading, spacing: 10) { Text("Topics").font(.system(size: 18, weight: .bold, design: .rounded)); ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(categories, id: \.self) { Text($0.name).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 8).background(violet.opacity(0.1), in: Capsule()).foregroundStyle(violet) } } } } }
+                    HStack { Text("Library collection").font(.system(size: 14, weight: .semibold)); Spacer(); Menu { ForEach([community.libraryCategory] + CommunityDirectory.defaultCollections, id: \.self) { name in Button(name) { onCollection(name) } }; Button("Custom collection…") { onCollection("My collection") } } label: { Label(collection, systemImage: "folder").font(.system(size: 13, weight: .semibold)).foregroundStyle(violet) } }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 14))
                     Button { if let url = community.inviteURL { UIApplication.shared.open(url) } } label: { Label("Open Discord invite", systemImage: "arrow.up.right").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).padding(16) }.buttonStyle(.borderedProminent).tint(violet)
-                    Button(action: onFavorite) { Label(isFavorite ? "Saved to shortlist" : "Save for later", systemImage: isFavorite ? "heart.fill" : "heart").font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).padding(12) }.buttonStyle(.bordered).tint(violet)
-                    Text("Scout is an independent discovery tool and is not affiliated with Discord. Always review a community's rules before participating.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Button(action: onFavorite) { Label(isFavorite ? "Saved in your library" : "Save to library", systemImage: isFavorite ? "heart.fill" : "heart").font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).padding(12) }.buttonStyle(.bordered).tint(violet)
+                    Text("Opening the invite hands off to Discord or your browser. Scout does not join servers or verify membership. This independent app is not affiliated with Discord.").font(.system(size: 11)).foregroundStyle(.secondary)
                 }.padding(20)
             }.background(Color(red: 0.965, green: 0.96, blue: 0.99)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.foregroundStyle(violet) } }
         }
