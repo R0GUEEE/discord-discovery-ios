@@ -1,0 +1,31 @@
+name: DiscordScout
+options:
+  bundleIdPrefix: app.r0gueee
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  DiscordScout:
+    type: application
+    platform: iOS
+    sources: [Sources/DiscordScout]
+    info:
+      path: Sources/DiscordScout/Info.plist
+      properties:
+        CFBundleDisplayName: Scout
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.r0gueee.discordscout
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+  DiscordScoutTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/DiscordScoutTests]
+    dependencies:
+      - target: DiscordScout
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.r0gueee.discordscout.tests
+        SWIFT_VERSION: "5.0"
