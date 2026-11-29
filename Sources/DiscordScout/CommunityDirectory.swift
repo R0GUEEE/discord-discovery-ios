@@ -69,6 +69,13 @@ struct CommunityDirectory {
         UserDefaults.standard.set(Array(favorites), forKey: "favorites")
         LibraryStore().save(collections)
     }
+    func toggleCurated(_ server: CuratedServer) {
+        let key = "catalog:" + server.id
+        if favorites.contains(key) { favorites.remove(key); collections.removeValue(forKey: key) }
+        else { favorites.insert(key); collections[key] = server.category }
+        UserDefaults.standard.set(Array(favorites), forKey: "favorites")
+        LibraryStore().save(collections)
+    }
     func assign(_ community: Community, collection: String) {
         if !favorites.contains(community.id) { favorites.insert(community.id); UserDefaults.standard.set(Array(favorites), forKey: "favorites") }
         collections[community.id] = collection

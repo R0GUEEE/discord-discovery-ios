@@ -1,31 +1,41 @@
-# Scout — Discord server browser & personal library
+# Discord Scout — library-first server directory
 
-Scout is an independent native iOS app for browsing public Discord communities and keeping a personal, device-local server library. Search the public directory, filter by topic, inspect community details and counts, save servers, sort them into collections, and open invite links with Discord or your browser. A saved server is a bookmark only: Scout does not join servers, connect a Discord account, or verify membership.
+Discord Scout is an independent iOS app for building a private, device-local library of Discord server invites. Browse a bundled, attributed catalog of public invite listings, search by name/description, filter by topic, inspect the source and invite status, open or copy an invite, and save servers to a local library. Live Discord discovery remains a separate optional browse section.
 
-## Browse and library
+## Curated catalog
 
-- Browse searchable public communities and topic chips; loading, empty, and retryable error states are provided.
-- Open a server detail view for its description, topics, member/presence estimates, and invite link.
-- Save or remove a server from the local library. Library records are organized by their directory topic or an assigned collection; make additional named collections on-device.
-- The local library uses `UserDefaults` only and is not synced to Discord or a cloud account. Discord's discovery endpoint supplies results, not a complete list of joined servers. A saved server not in the current directory response will reappear when found in a later browse/search.
+The initial catalog contains **11** unique invites found in public GitHub repository documentation. On **2026-05-14**, each invite was checked once using Discord's unauthenticated public invite endpoint (`GET https://discord.com/api/v10/invites/{code}?with_counts=true`): **9 returned HTTP 200**, **2 returned HTTP 404**. The two 404 links (ColabCode `YeeEAYj` and Docsify `docsi`) are excluded from the shipped catalog. Included codes: `gQucNhf`, `infosec`, `python`, `hackthebox`, `rGwYUF9`, `t5V9ecpJWZ`, `PRuAKvY`, `gCRAFhc`, `QewZMZa`, `Napn9mhd43`, `FcaEeaE6WN`.
 
-## Data source and privacy
+Public source documents (linked per catalog record in-app):
+- [CyberDiscovery/meta rules](https://github.com/CyberDiscovery/meta/blob/master/RULES.md) — CyberDiscovery, The Many Hats Club, Python, Hack The Box, Google Code-in.
+- [AffinityOnLinux FAQ](https://github.com/seapear/AffinityOnLinux/blob/master/FAQ.md) — Affinity on Linux.
+- [TerraFirmaCraft documentation](https://github.com/TerraFirmaCraft/Documentation/blob/master/index.md) — TerraFirmaCraft.
+- [Links-uteis](https://github.com/elainemattos/Links-uteis/blob/master/LINKS.md) — Rocketseat.
+- [Pharo MOOC plan](https://github.com/pharo-mooc/PharoMooc-website/blob/master/PLAN.md) — Pharo MOOC.
+- [OpenLab home page](https://github.com/davidmalawey/openLab/blob/master/home.md) — Open Lab.
+- [Fachschaft Planning links](https://github.com/fs-linguistics/Fachschaft-Planning/blob/master/links.md) — Fachschaft Planning.
 
-Search requests use only Discord's public, documented guild discovery endpoint at `https://discord.com/api/v10/discovery/guilds` over HTTPS. No HTML scraping, private endpoint access, automated joining, authentication, or user token is used. Search text is sent to Discord to perform the requested directory search; saved server IDs, collection assignments, and collection names are stored locally in `UserDefaults`. Discord may limit endpoint availability or shape; errors have a retry control. Invite links are opened externally by the user in Discord or a browser.
+A successful check means only that Discord returned invite metadata at that time. It does not establish server safety, endorsement, current joinability, or continued validity. Invites can expire or be revoked; users should review destinations and server rules before joining. The catalog is a small manually attributed seed, not a comprehensive sweep of GitHub or third-party listing sites. It uses no authenticated scraping or private APIs.
+
+## Library and privacy
+
+- Curated servers and live-directory entries can be favorited into the local library. Favorites and collection assignments are stored in `UserDefaults`; custom collections are local. Curated catalog records persist in the app bundle, so favorites resolve after app restart.
+- A saved server is a bookmark, not proof of Discord membership. No Discord account, token, membership sync, automated joining, or cloud sync is used.
+- Optional live discovery requests use Discord's unauthenticated public guild-discovery endpoint over HTTPS. Search text is sent to Discord to perform the requested search. Results depend on endpoint availability.
 
 ## Build and test
 
-- SwiftUI / iOS 16 minimum
-- XcodeGen project: `project.yml`; generate with `brew install xcodegen && xcodegen generate`
-- GitHub Actions workflow: `.github/workflows/ios.yml` runs unit tests and packages an unsigned device IPA on macOS 15.
-- Artifact: `DiscordScout-unsigned-IPA` (30-day retention); test/build logs are a separate artifact.
+- SwiftUI; minimum iOS 16.
+- XcodeGen project: `project.yml` (`brew install xcodegen && xcodegen generate`).
+- GitHub Actions workflow `.github/workflows/ios.yml` runs unit tests and packages an unsigned device IPA on macOS 15, on pushes to `main` or manual dispatch.
+- IPA artifact: `DiscordScout-unsigned-IPA` (30-day retention); build/test logs are uploaded separately.
 
-Unsigned IPA is not directly installable on ordinary iOS. Re-sign with a development/distribution certificate, or use a compatible signing/install method such as SideStore, AltStore, or TrollStore. The CI workflow needs no signing secrets.
+The IPA is unsigned and is not directly installable on ordinary iOS. Re-sign with an appropriate certificate or use a compatible signing/install method. CI requires no signing secrets.
 
 ## Expanded feature options
 
-Potential next steps: language/region filters; sort by size or activity; user-defined labels and drag-to-reorder; shareable server cards; custom discovery editorial lists; accessibility/contrast preferences; and optional account-linked joined-server sync only if supported by an official, permissioned Discord API. Keep public discovery useful without account linking.
+Potential next steps: report broken/outdated invites, periodic revalidation through Discord's documented public invite endpoint, import a user-provided invite, share/export library backups, editable tags and collection sorting, locale/language filters, and opt-in reviewed submissions with source provenance. Any future data refresh should preserve source attribution and distinguish unchecked from checked invites.
 
 ## Disclaimer
 
-Scout is not affiliated with Discord. Discord and its logo are trademarks of Discord Inc. Community information and invite availability may change; follow each server's rules and Discord's terms.
+Discord Scout is not affiliated with Discord. Discord and its logo are trademarks of Discord Inc. Community details and invite status change; use care when joining servers.

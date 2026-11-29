@@ -33,4 +33,17 @@ final class CommunityModelTests: XCTestCase {
         XCTAssertEqual(CommunityDirectory.endpoint.host, "discord.com")
         XCTAssertEqual(CommunityDirectory.endpoint.path, "/api/v10/discovery/guilds")
     }
+    func testCatalogIsPopulatedUniqueAndAttributed() {
+        XCTAssertGreaterThanOrEqual(CuratedCatalog.servers.count, 10)
+        XCTAssertEqual(Set(CuratedCatalog.servers.map(\.id)).count, CuratedCatalog.servers.count)
+        for server in CuratedCatalog.servers {
+            XCTAssertEqual(server.inviteURL.host, "discord.gg")
+            XCTAssertTrue(server.sourceURL.host?.contains("github.com") == true)
+            XCTAssertFalse(server.inviteCode.isEmpty)
+        }
+    }
+    func testCuratedInviteURLsUseDiscordInviteDomain() {
+        XCTAssertEqual(CuratedCatalog.servers.map(\.inviteURL.host).allSatisfy { $0 == "discord.gg" }, true)
+        XCTAssertEqual(CuratedCatalog.servers.map(\.inviteCode).count, 11)
+    }
 }
