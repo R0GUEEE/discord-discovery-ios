@@ -58,7 +58,7 @@ struct CommunityDirectory {
             defer { isLoading = false }
             do { communities = try await directory.search(query) }
             catch is CancellationError { }
-            catch { error = error.localizedDescription; communities = [] }
+            catch { self.error = error.localizedDescription; communities = [] }
         }
     }
     func toggle(_ community: Community) {
