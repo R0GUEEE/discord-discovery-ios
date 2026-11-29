@@ -31,11 +31,15 @@ struct DiscoveryView: View {
     @State private var showSources = false
 
     private var topics: [String] {
-        let values = Set(directory.records.flatMap { record in
-            record.name.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) +
-            (record.description ?? "").split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-        }.filter { $0.count >= 3 }.map { $0.capitalized })
-        return ["All topics"] + values.sorted().prefix(12)
+        var words = Set<String>()
+        for record in directory.records {
+            let text = record.name + " " + (record.description ?? "")
+            for part in text.split(whereSeparator: { !$0.isLetter && !$0.isNumber }) {
+                let word = String(part)
+                if word.count >= 3 { words.insert(word.capitalized) }
+            }
+        }
+        return ["All topics"] + Array(words.sorted().prefix(12))
     }
     private var visible: [ListingRecord] {
         DiscoveryFiltering.apply(directory.records, source: selectedSource, topic: selectedTag, sort: sort)
@@ -196,8 +200,6 @@ struct DiscoveryView: View {
         }.padding(15).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 16))
     }
 }
-
-private enum ListingSort { case relevance, name }
 
 private struct ListingCard: View {
     let record: ListingRecord
